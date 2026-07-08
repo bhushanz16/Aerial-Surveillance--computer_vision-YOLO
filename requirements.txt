@@ -1,0 +1,10 @@
+# Core inference & tracking
+ultralytics>=8.0.0
+opencv-python>=4.7.0.0      # full build required for live preview window (cv2.imshow)
+numpy>=1.23.0
+pillow>=9.0.0
+
+# Web API & streaming
+fastapi>=0.100.0
+uvicorn>=0.20.0
+python-multipart>=0.0.6

@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  surveillance-api:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    container_name: surveillance_api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models
+      - ./output:/app/output
+      - ./data:/app/data
+    environment:
+      - CONTAINER_ENV=true
+    restart: always
+    # Uncomment the block below to enable GPU acceleration in Docker
+    # (Requires NVIDIA Container Toolkit installed on the host OS)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]

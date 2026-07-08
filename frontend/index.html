@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aerial Surveillance UI</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar Controls -->
+        <aside class="sidebar glass-panel">
+            <h2>🎯 Surveillance Control</h2>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 2rem;">
+                Powered by YOLOv8s ONNX
+            </p>
+
+            <form id="streamForm">
+                <div class="control-group">
+                    <label>Input Mode</label>
+                    <div style="display: flex; gap: 1rem; margin-bottom: 0.5rem;">
+                        <label style="display: flex; align-items: center; gap: 0.5rem; color: white;">
+                            <input type="radio" name="mode" value="file" checked> MP4 File
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; color: white;">
+                            <input type="radio" name="mode" value="rtsp"> RTSP Stream
+                        </label>
+                    </div>
+                </div>
+
+                <div class="control-group" id="fileInputGroup">
+                    <label for="videoFile">Upload Video (.mp4)</label>
+                    <input type="file" id="videoFile" accept="video/mp4,video/x-m4v,video/*">
+                </div>
+
+                <div class="control-group" id="rtspInputGroup" style="display: none;">
+                    <label for="rtspUrl">RTSP URL</label>
+                    <input type="text" id="rtspUrl" placeholder="rtsp://admin:pass@ip:554/stream">
+                </div>
+
+                <div class="control-group">
+                    <label for="fpsInput">FPS Override (Optional)</label>
+                    <input type="number" id="fpsInput" placeholder="e.g. 30" step="any" min="1">
+                    <p style="color: var(--text-muted); font-size: 0.75rem; margin-top: 0.25rem;">Leave blank to trust video metadata.</p>
+                </div>
+
+                <div class="control-group">
+                    <label for="zoneInput">Polygon Zone (JSON)</label>
+                    <input type="text" id="zoneInput" value="[[0.2,0.2],[0.8,0.2],[0.8,0.8],[0.2,0.8]]">
+                </div>
+
+                <button type="submit" id="startBtn">Start Surveillance Stream</button>
+                <button type="button" id="stopBtn" class="danger" style="display: none;">Stop Stream</button>
+            </form>
+            
+            <div style="margin-top: 2rem; border-top: 1px solid var(--border-glass); padding-top: 1rem;">
+                <h3>System Status</h3>
+                <div id="statusIndicator" style="display: flex; align-items: center; gap: 0.5rem; color: var(--text-muted); font-size: 0.9rem;">
+                    <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted);"></div>
+                    Disconnected
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-view">
+            <!-- Video Player -->
+            <div class="glass-panel">
+                <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                    <h3 style="margin:0">Live Feed</h3>
+                    <div id="fpsBadge" style="display:none; background: rgba(0,220,80,0.15); border: 1px solid rgba(0,220,80,0.4); color: #00dc50; font-size: 0.8rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 999px; font-family: monospace; letter-spacing: 0.05em;">
+                        ⚡ <span id="fpsValue">--</span> FPS
+                    </div>
+                </div>
+                <div class="video-container">
+                    <div class="placeholder" id="videoPlaceholder">
+                        Awaiting video stream...
+                    </div>
+                    <img id="videoFeed" alt="Live surveillance feed" />
+                </div>
+            </div>
+
+            <!-- Events Feed -->
+            <div class="glass-panel">
+                <h3>Zone Alerts Feed</h3>
+                <div class="events-container" id="eventsContainer">
+                    <div style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 2rem;">
+                        No events yet. Start the stream to monitor the zone.
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
