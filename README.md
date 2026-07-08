@@ -3,6 +3,10 @@
 Real-time object detection, tracking, and zone analytics for aerial/drone footage, built on YOLOv8 fine-tuned on VisDrone, with ByteTrack for multi-object tracking and a polygon-zone dwell-time analytics layer on top.
 
 I built this to explore how far a fairly standard detection + tracking stack could be pushed toward something closer to a real surveillance/analytics tool — not just "detect objects in a video," but track individual objects over time, know when they enter/leave a monitored area, and serve that as a usable API and web UI.
+<img width="1908" height="890" alt="Screenshot 2026-07-08 013303" src="https://github.com/user-attachments/assets/6fa76df2-08b0-4d0f-8575-fc42d1bea8c0" />
+<img width="1193" height="715" alt="image" src="https://github.com/user-attachments/assets/7d1773e6-e1a9-441b-8fad-8ec365938bd8" />
+<img width="1193" height="712" alt="image" src="https://github.com/user-attachments/assets/dca552ff-8922-4398-a22c-09113d34cdbe" />
+
 
 ---
 
