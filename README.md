@@ -1,147 +1,112 @@
-# 🛰️ Aerial Surveillance & Zone Monitoring System
+# Aerial Surveillance & Zone Monitoring System
 
-> Real-time object detection, tracking, and zone analytics for aerial/drone footage — powered by **YOLOv8 + ByteTrack** with GPU acceleration.
+Real-time object detection, tracking, and zone analytics for aerial/drone footage, built on YOLOv8 fine-tuned on VisDrone, with ByteTrack for multi-object tracking and a polygon-zone dwell-time analytics layer on top.
 
----
-
-## 📸 Features
-
-- **Multi-class detection** — pedestrians, cars, vans, trucks, motorcycles, buses, bicycles and more
-- **Persistent object tracking** — ByteTrack algorithm maintains IDs across frames with a spatial re-association heuristic to handle occlusion and ID fragmentation
-- **Polygon zone monitoring** — define any quadrilateral zone; track entry events, exit events, and dwell time per object
-- **Live preview window** — OpenCV local display at 40–60 FPS with GPU acceleration
-- **Web UI streaming** — browser-based MJPEG stream with threaded inference queue
-- **Offline processing** — annotate and save full-resolution output MP4
-- **Live FPS indicator** — color-coded HUD overlay (green ≥25, amber ≥15, red <15)
-- **REST API** — FastAPI backend for integration with external systems
+I built this to explore how far a fairly standard detection + tracking stack could be pushed toward something closer to a real surveillance/analytics tool — not just "detect objects in a video," but track individual objects over time, know when they enter/leave a monitored area, and serve that as a usable API and web UI.
 
 ---
 
-## 🗂️ Project Structure
+## Results
+
+Fine-tuned YOLOv8s on the full VisDrone dataset (6,471 images), 50 epochs, cosine LR schedule, Mosaic/MixUp augmentation:
+
+| Metric | Value |
+|---|---|
+| mAP@0.5 | 0.378 |
+| mAP@0.5:0.95 | 0.218 |
+| Best class (car) | 0.781 mAP@0.5 |
+| Weakest classes | pedestrian, bicycle (small, occluded objects — expected on aerial imagery) |
+
+VisDrone is a genuinely difficult dataset — small objects, steep camera angles, dense scenes — so these numbers reflect a real, non-trivial detection task rather than an easy benchmark.
+
+---
+
+## Features
+
+- **Detection** — YOLOv8s fine-tuned on VisDrone classes (car, van, truck, bus, motorcycle, pedestrian, bicycle, etc.), exported to ONNX for faster inference
+- **Tracking** — ByteTrack maintains persistent IDs across frames, with a spatial-temporal re-association heuristic layered on top to reduce ID fragmentation during brief occlusion
+- **Zone monitoring** — define any polygon zone (normalized 0–1 coordinates); the system logs entry/exit events and computes dwell time per tracked object
+- **Two serving modes** — a local OpenCV preview window for fast iteration, and a FastAPI backend with MJPEG streaming + REST endpoints for browser/API use
+- **RTSP support** — works on live camera/drone feeds as well as recorded MP4s
+
+---
+
+## Project Structure
 
 ```
 aerial-surveillance/
 ├── app/
-│   └── app.py                  # FastAPI backend (threaded MJPEG streaming)
+│   └── app.py                  # FastAPI backend (MJPEG streaming, REST endpoints)
 ├── frontend/
-│   ├── index.html              # Web UI
-│   └── app.js                  # Frontend JS logic
+│   ├── index.html
+│   └── app.js
 ├── scripts/
-│   ├── config.py               # Central config (model paths, thresholds, device)
-│   ├── track.py                # Core tracking pipeline
+│   ├── config.py               # Model paths, thresholds, device config
+│   ├── track.py                # Detection + tracking + zone analytics pipeline
 │   ├── custom_tracker.yaml     # Tuned ByteTrack config (track_buffer=15)
 │   └── train.py                # YOLOv8 training script
-├── models/                     # Place your best.pt here (git-ignored)
+├── models/                     # best.pt / best.onnx (git-ignored)
 ├── data/                       # Input videos (git-ignored)
-├── output/                     # Annotated outputs (git-ignored)
-├── requirements.txt
-└── README.md
+├── output/                     # Annotated outputs, metrics (git-ignored)
+└── requirements.txt
 ```
 
 ---
 
-## ⚙️ Setup
+## Setup
 
-### 1. Clone the repository
 ```bash
-git clone https://github.com/YOUR_USERNAME/aerial-surveillance.git
+git clone https://github.com/bhushanz16/aerial-surveillance.git
 cd aerial-surveillance
-```
-
-### 2. Install dependencies
-```bash
 pip install -r requirements.txt
 ```
 
-> **GPU support:** Ensure you have CUDA-compatible drivers installed. PyTorch with CUDA is used automatically if a GPU is detected.
+GPU is used automatically if a CUDA-compatible setup is detected; the pipeline also runs on CPU (slower, especially for training).
 
-### 3. Add your model
-Place your trained YOLOv8 model at:
-```
-models/best.pt
-```
-
-> If you don't have a trained model, download a pretrained YOLOv8 checkpoint from [Ultralytics](https://docs.ultralytics.com/models/) and fine-tune on your drone dataset.
+Place a trained model at `models/best.pt`, or fine-tune your own with `python scripts/train.py` (dataset path/epochs/image size configured in `scripts/config.py`).
 
 ---
 
-## 🚀 Usage
+## Usage
 
-### Option 1 — Live Preview Window (fastest, local)
-
-Opens a native OpenCV window with real-time annotations at **40–60 FPS**:
-
+**Local preview (fastest, for iterating):**
 ```bash
-python scripts/track.py --input YOUR_VIDEO.mp4 --preview --no-save
+python scripts/track.py --input YOUR_VIDEO.mp4 --preview --no-save \
+  --zone "[[0.2,0.2],[0.8,0.2],[0.8,0.8],[0.2,0.8]]" --fps 30
 ```
 
-**With a custom zone** (normalized 0–1 coordinates, clockwise):
+**Save annotated output:**
 ```bash
-python scripts/track.py \
-  --input YOUR_VIDEO.mp4 \
-  --preview --no-save \
-  --zone "[[0.2,0.2],[0.8,0.2],[0.8,0.8],[0.2,0.8]]" \
-  --fps 30
+python scripts/track.py --input YOUR_VIDEO.mp4 \
+  --output output/pipeline/annotated_output.mp4 --fps 30
 ```
 
-### Option 2 — Save Annotated MP4
-
-Processes at full GPU speed, saves result. Open in VLC for smooth 60 FPS playback:
-
-```bash
-python scripts/track.py \
-  --input YOUR_VIDEO.mp4 \
-  --output output/pipeline/annotated_output.mp4 \
-  --fps 30
-```
-
-### Option 3 — Web UI (browser streaming)
-
-**Start the API server:**
+**Web UI:**
 ```bash
 python -m uvicorn app.app:app --host 127.0.0.1 --port 8000
 ```
+Then open `frontend/index.html`, upload a video (or point it at an RTSP URL), set a zone, and start the stream.
 
-**Open in browser:**
-```
-frontend/index.html
-```
-
-Upload a video → draw zone → click **Start Surveillance Stream**.
-
----
-
-## 🎛️ CLI Reference
+### CLI reference
 
 | Argument | Default | Description |
 |---|---|---|
-| `--input` | *(required)* | Input video path or RTSP URL |
+| `--input` | *(required)* | Video path or RTSP URL |
 | `--output` | `output/pipeline/annotated_output.mp4` | Output MP4 path |
-| `--model` | `models/best.pt` | YOLOv8 model weights |
-| `--zone` | Full frame | Zone polygon as JSON `[[x,y],...]` (normalized 0–1) |
+| `--model` | `models/best.pt` | Model weights |
+| `--zone` | Full frame | Polygon as JSON `[[x,y],...]`, normalized 0–1 |
 | `--conf` | `0.2` | Detection confidence threshold |
-| `--fps` | Auto-detect | Override FPS for timestamp calculations |
-| `--preview` | `False` | Open live OpenCV window |
+| `--fps` | Auto-detect | Override FPS for timestamp math |
+| `--preview` | `False` | Open local OpenCV window |
 | `--no-save` | `False` | Skip writing output MP4 |
-| `--infer-every` | `2` | Run AI every N frames (preview mode). Higher = faster FPS, lower accuracy |
-| `--debug` | `False` | Print verbose zone entry/exit/re-association events |
+| `--infer-every` | `2` | Run inference every N frames in preview mode (higher = faster, less precise) |
+| `--debug` | `False` | Print verbose zone entry/exit/re-association logs |
 
-### FPS vs Accuracy trade-off
-
-| `--infer-every` | Approx FPS | Use case |
-|---|---|---|
-| `1` | ~14 FPS | Maximum accuracy, offline analysis |
-| `2` | ~40 FPS | Balanced (default) |
-| `3` | ~52 FPS | Real-time surveillance |
-| `4` | ~60+ FPS | High-speed feeds |
-
-> **Tip:** For offline saved MP4, `infer-every` is always `1` (every frame) to ensure accurate dwell-time analytics regardless of preview settings.
+For saved/offline output, inference always runs on every frame regardless of `--infer-every`, since dwell-time accuracy depends on not skipping frames.
 
 ---
 
-## 📊 Analytics Output
-
-Zone events are saved to `output/pipeline/zone_events.json`:
+## Zone analytics output
 
 ```json
 [
@@ -156,59 +121,55 @@ Zone events are saved to `output/pipeline/zone_events.json`:
 ]
 ```
 
+Dwell time is computed as `(exit_frame - entry_frame) / actual_video_fps`, using the video's real FPS rather than an assumed value — an earlier version of this pipeline computed it incorrectly and produced dwell times in the tens of milliseconds, which didn't hold up once checked against the raw frame numbers.
+
 ---
 
-## 🧠 Architecture
+## Architecture
 
 ```
 Video Frame
     │
     ▼
-YOLOv8 GPU Inference (imgsz=640)
+YOLOv8 Inference (ONNX, imgsz=640)
     │
     ▼
-ByteTrack CPU Association (custom_tracker.yaml, track_buffer=15)
+ByteTrack Association (custom_tracker.yaml, track_buffer=15)
     │
-    ├─► Re-association Heuristic (spatial-temporal, gap ≤ 1.5s, distance ≤ 150px)
+    ├─► Spatial-temporal re-association (gap ≤ 1.5s, distance ≤ 150px)
     │
     ▼
 Zone Point-in-Polygon Test (cv2.pointPolygonTest)
     │
-    ├─► Entry Event → record frame number, timestamp
-    ├─► Exit Event  → compute dwell = (exit_frame - entry_frame) / fps
+    ├─► Entry event → frame number, timestamp
+    ├─► Exit event  → dwell = (exit_frame - entry_frame) / fps
     │
     ▼
-┌─────────────────────────────────┐
-│  Preview     │  Save MP4  │ Web │
-│  (960×540)   │  (1080p)   │ API │
-└─────────────────────────────────┘
+Preview window / Saved MP4 / Web API (MJPEG + REST)
 ```
 
 ---
 
-## 🏋️ Training Your Own Model
+## Design choices & known limitations
 
-```bash
-python scripts/train.py
-```
+**Why ByteTrack over a heavier tracker (e.g. DeepSORT with a Re-ID embedding model):** ByteTrack is fast enough to run alongside detection in real time and doesn't need a separate appearance-embedding model, which matters for the live-preview and RTSP use cases. The tradeoff is that it relies more on motion/IoU continuity than appearance, so it's more prone to ID switches under occlusion.
 
-Configure dataset path, epochs, and image size in `scripts/config.py`.
+**Track fragmentation is a real, known limitation, not fully solved here.** Under occlusion or fast motion, ByteTrack can lose a track and assign a new ID to the same physical object — I confirmed this happens on the sample footage (e.g. the same car generating two separate zone-entry events a few frames apart). The spatial-temporal re-association heuristic (matching a new track to a recently-lost one within a short time gap and small pixel distance) reduces this but doesn't eliminate it — it's a heuristic with tuned thresholds, not a guarantee, and can occasionally merge two genuinely different objects if they happen to be close in space and time.
+
+**Why `track_buffer=15` and the specific re-association thresholds:** these were tuned empirically against the sample footage rather than derived analytically — they work reasonably well for typical highway-speed vehicle footage at 30fps, but would need re-tuning for very different camera heights, frame rates, or object speeds.
 
 ---
 
-## 🛠️ Tech Stack
+## Tech stack
 
 | Component | Technology |
 |---|---|
-| Detection | YOLOv8 (Ultralytics) |
-| Tracking | ByteTrack |
-| GPU Inference | PyTorch + CUDA |
+| Detection | YOLOv8s (Ultralytics), ONNX export |
+| Tracking | ByteTrack + custom re-association heuristic |
 | Video I/O | OpenCV |
 | Web API | FastAPI + Uvicorn |
 | Frontend | HTML / CSS / Vanilla JS |
 
----
+## License
 
-## 📄 License
-
-MIT License — feel free to use and build on this project.
+MIT — feel free to use and build on this.
